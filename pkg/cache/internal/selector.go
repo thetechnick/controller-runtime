@@ -22,18 +22,22 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 )
 
-// Selector specify the label/field selector to fill in ListOptions.
+// Selector specify the label/field/shard selector to fill in ListOptions.
 type Selector struct {
 	Label labels.Selector
 	Field fields.Selector
+	Shard string
 }
 
-// ApplyToList fill in ListOptions LabelSelector and FieldSelector if needed.
+// ApplyToList fill in ListOptions LabelSelector, FieldSelector and ShardSelector if needed.
 func (s Selector) ApplyToList(listOpts *metav1.ListOptions) {
 	if s.Label != nil {
 		listOpts.LabelSelector = s.Label.String()
 	}
 	if s.Field != nil {
 		listOpts.FieldSelector = s.Field.String()
+	}
+	if s.Shard != "" {
+		listOpts.ShardSelector = s.Shard
 	}
 }

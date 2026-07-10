@@ -216,6 +216,11 @@ type Options struct {
 	// unless there is already one set in ByObject or DefaultNamespaces.
 	DefaultFieldSelector fields.Selector
 
+	// DefaultShardSelector will be used as a shard selector for all object types
+	// unless there is already one set in ByObject or DefaultNamespaces.
+	// This is an alpha field and requires enabling the ShardedListAndWatch feature gate.
+	DefaultShardSelector *string
+
 	// DefaultTransform will be used as transform for all object types
 	// unless there is already one set in ByObject or DefaultNamespaces.
 	//
@@ -290,6 +295,10 @@ type ByObject struct {
 	// Field represents a field selector for the object.
 	Field fields.Selector
 
+	// Shard represents a shard selector for the object.
+	// This is an alpha field and requires enabling the ShardedListAndWatch feature gate.
+	Shard string
+
 	// Transform is a transformer function for the object which gets applied
 	// when objects of the transformation are about to be committed to the cache.
 	//
@@ -362,6 +371,13 @@ type Config struct {
 	//
 	// Set to fields.Everything() if you don't want this defaulted.
 	FieldSelector fields.Selector
+
+	// ShardSelector specifies a shard selector. A nil/empty value allows to
+	// default this.
+	//
+	// Set to an empty string if you don't want this defaulted.
+	// This is an alpha field and requires enabling the ShardedListAndWatch feature gate.
+	ShardSelector *string
 
 	// Transform specifies a transform func. A nil value allows to default
 	// this.
@@ -485,6 +501,7 @@ func optionDefaultsToConfig(opts *Options) Config {
 	return Config{
 		LabelSelector:         opts.DefaultLabelSelector,
 		FieldSelector:         opts.DefaultFieldSelector,
+		ShardSelector:         opts.DefaultShardSelector,
 		Transform:             opts.DefaultTransform,
 		UnsafeDisableDeepCopy: opts.DefaultUnsafeDisableDeepCopy,
 		EnableWatchBookmarks:  opts.DefaultEnableWatchBookmarks,
@@ -496,6 +513,7 @@ func byObjectToConfig(byObject ByObject) Config {
 	return Config{
 		LabelSelector:         byObject.Label,
 		FieldSelector:         byObject.Field,
+		ShardSelector:         &byObject.Shard,
 		Transform:             byObject.Transform,
 		UnsafeDisableDeepCopy: byObject.UnsafeDisableDeepCopy,
 		EnableWatchBookmarks:  byObject.EnableWatchBookmarks,
@@ -518,6 +536,7 @@ func newCache(restConfig *rest.Config, opts Options) newCacheFunc {
 				Selector: internal.Selector{
 					Label: config.LabelSelector,
 					Field: config.FieldSelector,
+					Shard: ptr.Deref(config.ShardSelector, ""),
 				},
 				Transform:             config.Transform,
 				WatchErrorHandler:     opts.DefaultWatchErrorHandler,
@@ -608,6 +627,7 @@ func defaultOpts(config *rest.Config, opts Options) (Options, error) {
 			defaultedConfig := defaultConfig(byObjectToConfig(byObject), optionDefaultsToConfig(&opts))
 			byObject.Label = defaultedConfig.LabelSelector
 			byObject.Field = defaultedConfig.FieldSelector
+			byObject.Shard = ptr.Deref(defaultedConfig.ShardSelector, "")
 			byObject.Transform = defaultedConfig.Transform
 			byObject.UnsafeDisableDeepCopy = defaultedConfig.UnsafeDisableDeepCopy
 			byObject.EnableWatchBookmarks = defaultedConfig.EnableWatchBookmarks
@@ -642,6 +662,9 @@ func defaultConfig(toDefault, defaultFrom Config) Config {
 	}
 	if toDefault.FieldSelector == nil {
 		toDefault.FieldSelector = defaultFrom.FieldSelector
+	}
+	if toDefault.ShardSelector == nil {
+		toDefault.ShardSelector = defaultFrom.ShardSelector
 	}
 	if toDefault.Transform == nil {
 		toDefault.Transform = defaultFrom.Transform
